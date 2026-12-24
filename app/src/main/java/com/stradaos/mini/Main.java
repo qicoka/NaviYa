@@ -425,11 +425,12 @@ public class Main extends Activity {
         float d = dp();
         TextView t = label(text, 15, TEXT, true);
         t.setGravity(Gravity.CENTER);
-        t.setBackground(rounded(0x5522E3FF, 8, true));
+        t.setBackground(rounded(0x33000000, 8, true));
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams((int) (92 * d), (int) (42 * d), gravity);
         if ((gravity & Gravity.RIGHT) == Gravity.RIGHT) lp.rightMargin = margin;
         else lp.leftMargin = margin;
         lp.topMargin = topMargin;
+        t.setLayoutParams(lp);
         t.setOnClickListener(click);
         return t;
     }
