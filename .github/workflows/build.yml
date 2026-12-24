@@ -1,0 +1,22 @@
+name: Build NaviYa APK
+on:
+  push:
+    branches: [mini]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: mini
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build debug APK
+        run: sed -i 's/\r$//' gradlew && chmod +x gradlew && ./gradlew --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NaviYa-debug
+          path: app/build/outputs/apk/debug/*.apk

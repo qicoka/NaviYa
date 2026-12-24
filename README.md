@@ -1,2 +1,159 @@
 # NaviYa
-极简车机启动器：悬浮滑动条切换首页/音乐/地图，中英双语，科技 HUD 风格。Minimal Android car launcher.
+
+NaviYa 是一款面向车机 / 横屏设备的极简 Android 启动器（Launcher）。首页只保留时间、日期、城市与天气，通过一条半透明悬浮滑动条在「首页 → 音乐 → 地图」之间循环切换；音乐与地图页直接全屏启动用户选定的第三方 App。应用体积小（约 40 KB 以内，不含演示视频），无第三方库依赖，可作为默认桌面使用，也可当作普通应用从图标打开。
+
+> 英文速览：NaviYa is a minimal Android car launcher. The home screen shows only clock, date, city and weather. A 20%-opacity floating swipe bar cycles Home → Music → Map, launching the user-selected music and map apps full screen. Supports 中文 / English, first-run setup, tech HUD styling, gallery background, and dual launcher/app mode.
+
+## 演示视频
+
+[docs/demo.mp4](docs/demo.mp4) 是实机效果录像（H.264，2436×1120，约 8.8 秒，1.3 MB），展示了悬浮条从音乐页滑回首页、首页时钟/城市/天气以及设置页滚动效果。该录像录制于改版前的 StradaOS Mini 1.07，用于演示滑动切换交互机制；NaviYa 1.10 在此基础上增加了中文/英文双语、首次启动引导、科技 HUD 视觉与背景拉伸铺满。
+
+## 为什么采用「悬浮条 + 全屏启动第三方 App」
+
+Android 系统不允许把一个 App 的 `Activity` 或 `View` 直接嵌入另一个 App 的布局中。因此 NaviYa 不复制、不内嵌高德地图或音乐 App 的界面，而是通过 `Intent` 全屏启动目标应用，再叠加一个 `WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY` 悬浮滑动条（低版本回退 `TYPE_PHONE`）。这样第三方地图/音乐始终是原生完整界面，导航、语音、后台播放都不受影响。
+
+## 核心功能
+
+- **首页**：居中显示等宽科技数字时钟、日期、GPS 城市名与实时气温/天气描述；时钟按 `88:88` 实测宽度自动缩小字号，避免 `10:59` 被截断。
+- **悬浮滑动条**：三等分页签「首页 / 音乐 / 地图」，20% 黑底（`0x33000000`）+ 青色细边与指示条；点按切换，从左向右滑动按 `0 → 1 → 2 → 0` 循环，反向亦循环；滑动判定为水平位移大于 `60 dp` 且大于垂直位移的 `1.4` 倍，短点击仍触发页签。
+- **应用选择**：音乐与地图 App 在首次启动引导或设置中任选，列表来自系统已安装应用，并把常见音乐/地图包名排在前面；也可选「自动」，使用候选列表中第一个已安装的应用。
+- **首次启动引导**：首次打开默认依次弹出三步：界面语言（中文 / English）→ 音乐 App → 地图 App；音乐与地图步骤可点「稍后设置」跳过。完成后写入 `setup_done`，以后不再弹出。
+- **中英双语**：界面文案、天气描述、日期格式、城市逆地理编码语言全部随语言切换；语言表集中在 `I18n.java`，切换语言只改一个偏好项并刷新当前页，不重启 Activity。
+- **科技视觉**：深空蓝黑底（`#070C14`）、青色高亮（`#22E3FF`）、自定义 `HudView` 网格与四角 HUD 标线、青色发光时钟、半透明描边控件。
+- **相册背景**：从相册选图后保存到应用私有目录 `background.jpg`，以 `ImageView.ScaleType.FIT_XY` 拉伸居中、完整铺满整个屏幕（不出现黑边），上方叠加 HUD 网格；可随时更换或恢复默认背景。
+- **天气与城市**：Open-Meteo 实时温度与 WMO 天气码；BigDataCloud 主接口 + Nominatim 备用接口按 GPS 逆地理编码取城市名；30 分钟缓存，手动「刷新」或权限刚授予时忽略缓存立即重取。
+- **设置局部刷新**：修改任意设置项只更新该行文字或可见性，不重建整页、不跳回顶部；必须重建的场景（进入/退出设置、屏幕旋转、按 Home 返回）会保留 `ScrollView` 滚动位置。
+- **屏幕常亮**：前台运行时加 `FLAG_KEEP_SCREEN_ON`，切到后台自动清除。
+- **旋转同步**：Manifest 声明 `configChanges`，`onConfigurationChanged()` 重建悬浮条与当前页，悬浮窗口的 `screenOrientation` 与 Activity 方向同步。
+- **桌面 / 应用双模式**：`Main` 带 `CATEGORY_HOME` 可作为默认桌面；独立 `IconActivity` 只带 `CATEGORY_LAUNCHER`（不带 `HOME`），确保在会隐藏桌面类应用的车机应用列表中也能显示图标。首页左上角「退出」可随时关闭。
+
+## 页面与交互
+
+| 页面 | 标识 | 内容 / 行为 |
+| --- | --- | --- |
+| 首页 | `TopBar.HOME = 0` | 时间、日期、城市、天气、左上角「退出」、右上角「设置」、设置左侧「刷新」 |
+| 音乐 | `TopBar.MUSIC = 1` | 全屏启动所选音乐 App，悬浮条保持在最上层 |
+| 地图 | `TopBar.MAP = 2` | 全屏启动所选地图 App，悬浮条保持在最上层 |
+| 设置 | 首页「设置」进入 | 悬浮条隐藏，显示带常显滚动条的设置页，底部「返回首页」 |
+
+手势规则由 `TopBar` 内部的 `onInterceptTouchEvent` + `onTouchEvent` 实现：`ACTION_DOWN` 不拦截，保证短点击到达页签；`ACTION_MOVE` 达到阈值后拦截并触发 `TopBar.swipe()`。可在设置中关闭「顶部左右滑动」，此时仅保留点按切换。
+
+## 首次启动引导
+
+1. 语言选择（必选）：`中文` 或 `English`，立即生效并刷新首页文案与天气描述。
+2. 音乐 App 选择：列出所有已安装可启动应用，常见音乐 App 优先；可点「稍后设置 / Set later」跳过。
+3. 地图 App 选择：同上，常见地图 App 优先；完成后写入 `setup_done = true`，并询问是否设为默认桌面。
+
+以上三项在「设置」中随时可以重新配置。
+
+## 设置项完整清单
+
+| 项目 | 偏好键 | 默认值 | 可选项 / 说明 |
+| --- | --- | --- | --- |
+| 界面语言 | `lang` | `0`（中文） | `0` 中文 / `1` English；切换后刷新天气城市语言 |
+| 音乐 App | `music_pkg` | 自动 | `auto` = 候选列表首个已安装应用，或指定包名 |
+| 地图 App | `map_pkg` | 自动 | 同上 |
+| 背景图片 | 文件 `background.jpg` | 无 | 相册选图，复制到私有目录，`FIT_XY` 拉伸铺满 |
+| 恢复默认背景 | 同上 | 有背景时显示 | 删除 `background.jpg`，立即恢复深空蓝黑底 |
+| 顶部左右滑动 | `swipe` | `true` | 开 / 关，关闭后仅支持点击页签 |
+| 屏幕方向 | `orient` | `0` 自动 | 自动 / 横屏 / 竖屏，同步作用于 Activity 与悬浮条 |
+| 滑动条位置 | `bar_pos` | `0` 顶部 | 顶部 / 中间 / 底部 |
+| 显示在其他应用上层 | 系统权限 | 未授予时显示 | 点击跳转 `ACTION_MANAGE_OVERLAY_PERMISSION` |
+| 设为默认桌面 | 系统设置 | 未设置时显示 | 点击跳转 `ACTION_HOME_SETTINGS` |
+| 版本 | `versionName` | 当前 `1.10` | 只读，取自 PackageManager |
+| 数据来源 | 只读 | — | 展示 Open-Meteo / BigDataCloud / OpenStreetMap 署名 |
+| 返回首页 | — | — | 关闭设置页，显示首页与悬浮条 |
+
+偏好名称保持 `mini`，以便从旧版 StradaOS Mini 覆盖安装时保留全部设置与背景图。
+
+## 源码结构
+
+```text
+NaviYa/
+├── .github/workflows/build.yml          # GitHub Actions 云端构建 APK
+├── app/
+│   ├── build.gradle                     # 模块配置、签名、版本
+│   ├── debug.keystore                   # 固定 debug 签名（保证后续可覆盖安装）
+│   └── src/main/
+│       ├── AndroidManifest.xml          # 权限、组件、queries、configChanges
+│       ├── java/com/stradaos/mini/
+│       │   ├── Main.java                # 首页、设置、首次引导、背景、时钟、旋转、常亮
+│       │   ├── TopBar.java              # 悬浮滑动条（手势、位置、方向、外观）
+│       │   ├── Prefs.java               # SharedPreferences 与已安装应用枚举
+│       │   ├── I18n.java                # 中英文文案表与天气码翻译
+│       │   ├── Weather.java             # 定位、天气、城市逆地理编码与缓存
+│       │   └── IconActivity.java        # 纯 LAUNCHER 图标入口
+│       └── res/
+│           ├── mipmap-*/ic_launcher.png # NaviYa 科技风启动图标
+│           └── values/strings.xml       # 应用名 NaviYa
+├── docs/demo.mp4                        # 实机效果录像
+├── build.gradle / settings.gradle / gradle.properties
+├── gradlew / gradlew.bat / gradle/wrapper/
+├── LICENSE                              # MIT 许可
+└── NOTICE.md                            # 来源、第三方服务与商标声明
+```
+
+## 关键实现细节
+
+- **背景拉伸**：`bgIv.setScaleType(ImageView.ScaleType.FIT_XY)`，读取图片时先用 `inJustDecodeBounds` 测尺寸并按屏幕长边做 `inSampleSize` 降采样，避免大图 OOM；`HudView` 覆盖在其上绘制极淡青色网格与四角标线。
+- **设置局部刷新**：`addRow()` 返回 `Row`（持有行视图与值 `TextView`）；点击后只调用 `row.set(...)` 或 `view.setVisibility(...)`。`build()` 在重建设置页前记录 `scrollY`，重建后用 `post()` 恢复。
+- **天气缓存**：`Weather.load()` 先回调 SharedPreferences 中的缓存（30 分钟内不再请求），并限制 5 分钟内不重复请求网络；缓存保存 `wx_code`（WMO 天气码）而非固定语言描述，因此切换语言后旧缓存也能立即显示对应语言。`refresh()` 清空缓存时间戳与内存缓存后立即重取。
+- **定位**：优先 `getLastKnownLocation(GPS)`，再 `NETWORK`；无缓存且已授予定位权限时，在新线程等待最多 6 秒定位更新；无定位时天气回退北京坐标、城市显示「北京 / Beijing」。
+- **时间自适应**：`fitTime()` 用 `Paint.measureText("88:88")` 与当前文本宽度取较大值，若超出 `屏宽 - 32 dp`，按比例缩小字号（`86 sp` 起），且 `setSingleLine(true)` 禁止折行。
+- **应用列表**：`Prefs.apps()` 用 `ACTION_MAIN + CATEGORY_LAUNCHER` 枚举所有可启动应用，按内置候选包名表排序置顶，其余按名称排序；排除自身包名。
+
+## 权限说明
+
+| 权限 | 用途 |
+| --- | --- |
+| `SYSTEM_ALERT_WINDOW` | 在音乐/地图等第三方应用之上显示悬浮滑动条；Android 6.0+ 需用户手动授权 |
+| `INTERNET` | 请求 Open-Meteo 天气、BigDataCloud / Nominatim 城市名 |
+| `ACCESS_COARSE_LOCATION` | 获取当前坐标以查询当地天气与城市；不申请 `ACCESS_FINE_LOCATION` |
+
+`AndroidManifest.xml` 的 `<queries>` 声明了高德地图包名与通用 LAUNCHER intent，保证在 Android 11+ 包可见性限制下仍能发现并启动目标应用。
+
+## 安装与升级
+
+- 最低支持 Android 5.0（API 21），`targetSdk 28`。
+- 应用显示名为 **NaviYa**；`applicationId` 保留 `com.stradaos.mini`，且沿用固定签名 `app/debug.keystore`，因此可从 StradaOS Mini 1.09 直接覆盖升级，无需卸载，设置与背景不丢失。
+- 版本规则按用户约定执行：每次改动 `versionName` 加 `0.01`，`versionCode` 从 `1000` 起每次加 `1`（当前 `1.10 / 1010`），避免部分车机出现「不能降级安装」提示。
+- 发布地址：GitHub Releases 的 `v1.10` 标签下提供 `NaviYa-1.10.apk` 与通用链接 `NaviYa.apk`。
+
+## 构建方式
+
+**云端（推荐）**：向本仓库 `main` 分支推送或手动触发 GitHub Actions，工作流 `.github/workflows/build.yml` 使用 JDK 17 执行 `./gradlew --no-daemon assembleDebug`，产物为 `NaviYa-debug` artifact。
+
+**本地**：安装 Android SDK（compileSdk 35）后执行：
+
+```bash
+./gradlew assembleDebug
+```
+
+离线快速语法校验（无需网络下载依赖，使用本机 `android.jar`）：
+
+```bash
+javac -encoding UTF-8 -source 8 -target 8 \
+  -bootclasspath "$ANDROID_HOME/platforms/android-34/android.jar" \
+  -d /tmp/naviya-check app/src/main/java/com/stradaos/mini/*.java
+```
+
+## 已知限制
+
+- 悬浮滑动条需要「显示在其他应用上层」权限；未授权时仅在 NaviYa 自身页面可见，设置中提供一键跳转授权。
+- 天气与城市依赖网络；离线时显示最后一次缓存结果，首次无缓存则为空。
+- BigDataCloud / Nominatim 为免费公共服务，可能存在速率限制；应用已做 30 分钟缓存与请求失败静默降级。
+- 背景使用 `FIT_XY` 拉伸铺满，极端长宽比图片会有形变；这是按「拉伸居中占满整个屏幕」要求设计的。
+- 输入法、系统对话框或车机系统栏可能遮挡悬浮条，可通过「滑动条位置」调整到顶部/中间/底部。
+
+## 许可与致谢
+
+本项目代码采用 [MIT License](LICENSE)。关于原始项目来源、外部数据服务署名、第三方商标与构建工具声明，详见 [NOTICE.md](NOTICE.md)。
+
+## 更新记录
+
+- **1.10 / 1010**：更名为 NaviYa；新增中英双语、首次启动语言/音乐/地图引导、科技 HUD 风格与新图标、背景 `FIT_XY` 拉伸铺满、数据来源展示与完整文档。
+- **1.09 / 1009**：设置页改为局部刷新，保留滚动位置；清理无用代码。
+- **1.08 / 1008**：设置页各项只更新当前行，不再整页重建跳回顶部。
+- **1.07 / 1007**：相册背景、横屏滚动条、屏幕常亮、定位权限刷新、城市名称。
+- **1.05 / 1005**：固定签名、`versionCode` 提升到 1000+，解决降级提示；新增独立 `IconActivity` 提供应用图标。
+- **1.01–1.04**：悬浮滑动条、桌面/应用双模式、旋转同步、时间自适应、天气与城市查询。
