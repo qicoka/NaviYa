@@ -1,4 +1,4 @@
-package com.stradaos.mini;
+package com.naviya;
 
 import android.app.Activity;
 import android.app.AlertDialog;

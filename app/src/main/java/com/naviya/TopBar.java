@@ -1,4 +1,4 @@
-package com.stradaos.mini;
+package com.naviya;
 
 import android.content.Context;
 import android.content.Intent;
@@ -172,7 +172,7 @@ final class TopBar {
             look();
         } catch (Throwable e) {
             bar = null;
-            android.util.Log.w("StradaMini", "barra: " + e);
+            android.util.Log.w("NaviYa", "bar: " + e);
         }
     }
 

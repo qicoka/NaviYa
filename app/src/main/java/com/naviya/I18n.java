@@ -1,4 +1,4 @@
-package com.stradaos.mini;
+package com.naviya;
 
 import android.content.Context;
 import java.util.HashMap;

@@ -32,7 +32,7 @@ Android 系统不允许把一个 App 的 `Activity` 或 `View` 直接嵌入另�
 
 - **首页**：居中显示等宽科技数字时钟、日期、GPS 城市名与实时气温/天气描述；时钟按 `88:88` 实测宽度自动缩小字号，避免 `10:59` 被截断。
 - **悬浮滑动条**：三等分页签「首页 / 音乐 / 地图」，20% 黑底（`0x33000000`）+ 青色细边与指示条；点按切换，从左向右滑动按 `0 → 1 → 2 → 0` 循环，反向亦循环；滑动判定为水平位移大于 `60 dp` 且大于垂直位移的 `1.4` 倍，短点击仍触发页签。
-- **应用选择**：音乐与地图 App 在首次启动引导或设置中任选，列表来自系统已安装应用，并把常见音乐/地图包名排在前面；也可选「自动」，使用候选列表中第一个已安装的应用。
+- **应用选择**：音乐与地图 App 在首次启动引导或设置中任选，列表来自系统已安装应用，并把国内常用音乐/地图包名置顶（音乐含汽水音乐、QQ 音乐、网易云音乐、酷狗、酷我、咪咕、番茄音乐等；地图含高德、百度、腾讯、搜狗、花瓣地图及车机版）；也可选「自动」，使用候选列表中第一个已安装的应用。
 - **首次启动引导**：首次打开默认依次弹出三步：界面语言（中文 / English）→ 音乐 App → 地图 App；音乐与地图步骤可点「稍后设置」跳过。完成后写入 `setup_done`，以后不再弹出。
 - **中英双语**：界面文案、天气描述、日期格式、城市逆地理编码语言全部随语言切换；语言表集中在 `I18n.java`，切换语言只改一个偏好项并刷新当前页，不重启 Activity。
 - **科技视觉**：深空蓝黑底（`#070C14`）、青色高亮（`#22E3FF`）、自定义 `HudView` 网格与四角 HUD 标线、青色发光时钟、半透明描边控件。
@@ -57,8 +57,8 @@ Android 系统不允许把一个 App 的 `Activity` 或 `View` 直接嵌入另�
 ## 首次启动引导
 
 1. 语言选择（必选）：整页显示「中文」与「English」两个大按钮，点选后立即生效并刷新首页文案与天气描述；不依赖系统列表弹窗，旧手机与横屏都能直接点到。
-2. 音乐 App 选择：列出所有已安装可启动应用，常见音乐 App 优先；可点「稍后设置 / Set later」跳过。
-3. 地图 App 选择：同上，常见地图 App 优先；完成后写入 `setup_done = true`，并询问是否设为默认桌面。
+2. 音乐 App 选择：列出所有已安装可启动应用，国内常用音乐 App（含汽水音乐）置顶；可点「稍后设置 / Set later」跳过。
+3. 地图 App 选择：同上，国内常用地图 App（高德、百度、腾讯等）置顶；完成后写入 `setup_done = true`，并询问是否设为默认桌面。
 
 以上三项在「设置」中随时可以重新配置。
 
@@ -80,7 +80,7 @@ Android 系统不允许把一个 App 的 `Activity` 或 `View` 直接嵌入另�
 | 数据来源 | 只读 | — | 展示 Open-Meteo / BigDataCloud / OpenStreetMap 署名 |
 | 返回首页 | — | — | 关闭设置页，显示首页与悬浮条；系统返回键在设置页同样回到首页 |
 
-偏好名称保持 `mini`，以便从旧版 StradaOS Mini 覆盖安装时保留全部设置与背景图。
+偏好名称为 `naviya`，与 `applicationId` 一致。
 
 ## 源码结构
 
@@ -92,7 +92,7 @@ NaviYa/
 │   ├── debug.keystore                   # 固定 debug 签名（保证后续可覆盖安装）
 │   └── src/main/
 │       ├── AndroidManifest.xml          # 权限、组件、queries、configChanges
-│       ├── java/com/stradaos/mini/
+│       ├── java/com/naviya/
 │       │   ├── Main.java                # 首页、设置、首次引导、背景、时钟、旋转、常亮
 │       │   ├── TopBar.java              # 悬浮滑动条（手势、位置、方向、外观）
 │       │   ├── Prefs.java               # SharedPreferences 与已安装应用枚举
@@ -116,7 +116,7 @@ NaviYa/
 - **天气缓存**：`Weather.load()` 先回调 SharedPreferences 中的缓存（30 分钟内不再请求），并限制 5 分钟内不重复请求网络；缓存保存 `wx_code`（WMO 天气码）而非固定语言描述，因此切换语言后旧缓存也能立即显示对应语言。`refresh()` 清空缓存时间戳与内存缓存后立即重取。
 - **定位**：优先 `getLastKnownLocation(GPS)`，再 `NETWORK`；无缓存且已授予定位权限时，在新线程等待最多 6 秒定位更新；无定位时天气回退北京坐标、城市显示「北京 / Beijing」。
 - **时间自适应**：`fitTime()` 用 `Paint.measureText("88:88")` 与当前文本宽度取较大值，若超出 `屏宽 - 32 dp`，按比例缩小字号（`86 sp` 起），且 `setSingleLine(true)` 禁止折行。
-- **应用列表**：`Prefs.apps()` 用 `ACTION_MAIN + CATEGORY_LAUNCHER` 枚举所有可启动应用，按内置候选包名表排序置顶，其余按名称排序；排除自身包名。
+- **应用列表**：`Prefs.apps()` 用 `ACTION_MAIN + CATEGORY_LAUNCHER` 枚举所有可启动应用，按内置候选包名表排序置顶（国内常用 App 在前、海外及本地播放器在后），其余按名称排序；排除自身包名。
 
 ## 权限说明
 
@@ -126,14 +126,14 @@ NaviYa/
 | `INTERNET` | 请求 Open-Meteo 天气、BigDataCloud / Nominatim 城市名 |
 | `ACCESS_COARSE_LOCATION` | 获取当前坐标以查询当地天气与城市；不申请 `ACCESS_FINE_LOCATION` |
 
-`AndroidManifest.xml` 的 `<queries>` 声明了高德地图包名与通用 LAUNCHER intent，保证在 Android 11+ 包可见性限制下仍能发现并启动目标应用。
+`AndroidManifest.xml` 的 `<queries>` 声明了高德、百度、腾讯地图与汽水音乐、QQ 音乐、网易云音乐等常用包名，以及通用 LAUNCHER intent，保证在 Android 11+ 包可见性限制下仍能发现并启动目标应用。
 
 ## 安装与升级
 
 - 最低支持 Android 5.0（API 21），`targetSdk 28`。
-- 应用显示名为 **NaviYa**；`applicationId` 保留 `com.stradaos.mini`，且沿用固定签名 `app/debug.keystore`，因此可从 StradaOS Mini 1.09 直接覆盖升级，无需卸载，设置与背景不丢失。
-- 版本规则按用户约定执行：每次改动 `versionName` 加 `0.01`，`versionCode` 从 `1000` 起每次加 `1`（当前 `1.13 / 1013`），避免部分车机出现「不能降级安装」提示。
-- 发布地址：GitHub Releases 的 `v1.13` 标签下提供 `NaviYa-1.13.apk` 与通用链接 `NaviYa.apk`。
+- 应用显示名与包名均为 **NaviYa**（`applicationId = com.naviya`），沿用固定签名 `app/debug.keystore`。由于包名已从 `com.stradaos.mini` 变更，从旧版 StradaOS Mini / NaviYa 1.13 升级需先卸载旧版再安装（旧设置与背景图不会自动迁移）。
+- 版本规则按用户约定执行：每次改动 `versionName` 加 `0.01`，`versionCode` 从 `1000` 起每次加 `1`（当前 `1.15 / 1015`），避免部分车机出现「不能降级安装」提示。
+- 发布地址：GitHub Releases 的 `v1.15` 标签下提供 `NaviYa-1.15.apk` 与通用链接 `NaviYa.apk`。
 
 ## 构建方式
 
@@ -150,7 +150,7 @@ NaviYa/
 ```bash
 javac -encoding UTF-8 -source 8 -target 8 \
   -bootclasspath "$ANDROID_HOME/platforms/android-34/android.jar" \
-  -d /tmp/naviya-check app/src/main/java/com/stradaos/mini/*.java
+  -d /tmp/naviya-check app/src/main/java/com/naviya/*.java
 ```
 
 ## 已知限制
@@ -167,6 +167,8 @@ javac -encoding UTF-8 -source 8 -target 8 \
 
 ## 更新记录
 
+- **1.15 / 1015**：启动图标改为绿色圆角方形 + 白色 Y + 橙色圆点（透明底，不含文字），补充 xxhdpi / xxxhdpi 密度资源。
+- **1.14 / 1014**：包名（applicationId / namespace / Java 包）与 SharedPreferences 名称统一改为 `com.naviya` / `naviya`；地图与音乐候选列表将国内常用 App 置顶，新增汽水音乐、腾讯地图、百度地图车机版、酷狗车机版、咪咕音乐、番茄音乐等；因包名变更，升级需卸载旧版。
 - **1.13 / 1013**：背景图改为 `CENTER_CROP` 居中保持比例铺满（不变形、无黑边）；设置页按系统返回键改为回到应用首页而不是退出应用。
 - **1.12 / 1012**：修复首页三个按钮布局参数未生效导致铺满全屏、文字挤在中央并形成整屏蓝色色块的问题；按钮恢复为左上角「退出」、右上角「设置」、设置左侧「刷新」，改为 20% 黑底青边；启动图标改为透明底。
 - **1.11 / 1011**：首次启动语言选择改为整页两个大按钮（中文 / English），设置页语言项显示当前语言与「点此切换」并使用同样的两按钮弹窗；应用列表增加候选包名兜底，避免旧手机列表为空。

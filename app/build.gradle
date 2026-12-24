@@ -3,15 +3,15 @@ plugins {
 }
 
 android {
-    namespace 'com.stradaos.mini'
+    namespace 'com.naviya'
     compileSdk 35
 
     defaultConfig {
-        applicationId 'com.stradaos.mini'
+        applicationId 'com.naviya'
         minSdk 21
         targetSdk 28
-        versionCode 1013
-        versionName '1.13'
+        versionCode 1015
+        versionName '1.15'
     }
 
     signingConfigs {

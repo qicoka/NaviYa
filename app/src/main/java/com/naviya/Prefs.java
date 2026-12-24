@@ -1,4 +1,4 @@
-package com.stradaos.mini;
+package com.naviya;
 
 import android.content.Context;
 import android.content.Intent;
@@ -12,8 +12,7 @@ import java.util.List;
 final class Prefs {
     private Prefs() { }
 
-    // SharedPreferences 名称保持 "mini"，以便从 StradaOS Mini 1.09 直接覆盖升级、不丢设置
-    static final String NAME = "mini";
+    static final String NAME = "naviya";
     static final String KEY_LANG = "lang";       // 0 = 中文, 1 = English
     static final String KEY_SETUP = "setup_done";
     static final String KEY_MUSIC = "music_pkg";
@@ -29,17 +28,23 @@ final class Prefs {
 
     static final int MUSIC = 1, MAP = 2;
 
+    // 国内常用音乐 App 置顶，其余本地播放器与海外 App 排在后面
     static final String[] MUSIC_LIST = {
-        "com.maxmpz.audioplayer", "com.netease.cloudmusic", "com.tencent.qqmusic",
-        "com.tencent.qqmusiccar", "cn.kuwo.player", "com.kugou.android",
-        "com.spotify.music", "in.krosbits.musicolet", "com.google.android.apps.youtube.music",
-        "org.videolan.vlc", "deezer.android.app", "com.amazon.mp3",
+        "com.luna.music", "com.tencent.qqmusic", "com.tencent.qqmusiccar",
+        "com.netease.cloudmusic", "com.kugou.android", "com.kugou.android.auto",
+        "cn.kuwo.player", "cmccwm.mobilemusic", "com.xs.fm.lite",
+        "com.ximalaya.ting.android", "com.tencent.karaoke",
+        "com.maxmpz.audioplayer", "com.spotify.music", "com.google.android.apps.youtube.music",
+        "org.videolan.vlc", "in.krosbits.musicolet", "deezer.android.app", "com.amazon.mp3",
         "com.apple.android.music", "com.soundcloud.android", "com.google.android.youtube",
         "it.vfsfitvnm.vimusic", "com.zionhuang.music", "com.maxrave.simpmusic", "app.vitune.android"
     };
 
+    // 国内常用地图/导航 App 置顶，其余海外 App 排在后面
     static final String[] MAP_LIST = {
         "com.autonavi.minimap", "com.autonavi.amapauto", "com.baidu.BaiduMap",
+        "com.baidu.naviauto", "com.tencent.map", "com.autonavi.amapautoClone",
+        "com.sogou.map.android.maps", "com.huawei.maps.app",
         "com.waze", "com.google.android.apps.maps", "com.google.android.apps.mapslite",
         "net.osmand", "net.osmand.plus", "app.organicmaps", "com.sygic.aura",
         "com.here.app.maps", "ru.yandex.yandexnavi", "com.tomtom.gplay.navapp"
