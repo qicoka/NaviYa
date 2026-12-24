@@ -256,6 +256,16 @@ public class Main extends Activity {
     }
 
     @Override
+    public void onBackPressed() {
+        if (settingsOpen) {          // 设置页按返回键回到应用首页，而不是退出应用
+            settingsOpen = false;
+            build();
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    @Override
     protected void onPause() {
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         super.onPause();
@@ -347,7 +357,7 @@ public class Main extends Activity {
     private void buildHome() {
         float d = dp();
         bgIv = new ImageView(this);
-        bgIv.setScaleType(ImageView.ScaleType.FIT_XY);   // 拉伸居中，完整铺满整个屏幕
+        bgIv.setScaleType(ImageView.ScaleType.CENTER_CROP);   // 居中保持比例，裁剪铺满整个屏幕
         root.addView(bgIv, new FrameLayout.LayoutParams(-1, -1));
         applyBackground(bgIv);
         root.addView(new HudView(this), new FrameLayout.LayoutParams(-1, -1));
@@ -449,7 +459,7 @@ public class Main extends Activity {
 
     private java.io.File bgFile() { return new java.io.File(getFilesDir(), "background.jpg"); }
 
-    /** 从相册读取图片并降采样，配合 FIT_XY 拉伸铺满屏幕。 */
+    /** 从相册读取图片并降采样，配合 CENTER_CROP 保持比例铺满屏幕。 */
     private void applyBackground(ImageView iv) {
         if (iv == null) return;
         java.io.File f = bgFile();

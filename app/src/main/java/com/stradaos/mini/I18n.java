@@ -54,7 +54,7 @@ final class I18n {
         {"val_top",         "顶部",                 "Top"},
         {"val_middle",      "中间",                 "Middle"},
         {"val_bottom",      "底部",                 "Bottom"},
-        {"val_bg_pick",     "从相册选择（拉伸铺满屏幕）", "Choose from gallery (stretch to fill)"},
+        {"val_bg_pick",     "从相册选择（保持比例铺满屏幕）", "Choose from gallery (fill screen, keep ratio)"},
         {"val_bg_set",      "已从相册选择（点此更换）",   "Selected from gallery (tap to replace)"},
         {"val_restore",     "点此删除相册图片",     "Tap to remove gallery image"},
         {"val_tap_open",    "点此开启",             "Tap to enable"},
