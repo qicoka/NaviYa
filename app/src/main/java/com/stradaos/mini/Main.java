@@ -124,29 +124,66 @@ public class Main extends Activity {
         hadLoc = hasLoc();
         build();
         if (!Prefs.get(this).getBoolean(Prefs.KEY_SETUP, false)) {
-            firstRun();
+            buildFirstRunLanguage();
         } else if (!Prefs.get(this).getBoolean("asked_home", false) && !isDefaultHome()) {
             Prefs.get(this).edit().putBoolean("asked_home", true).apply();
             askDefaultHome();
         }
     }
 
-    /** 首次启动默认引导：语言 → 音乐 App → 地图 App，结果同时可在设置中修改。 */
-    private void firstRun() {
-        pickLanguage(new Runnable() {
+    /** 首次启动第一步：整页语言选择，两个大按钮直接可选，避免列表弹窗在旧手机/横屏上看不到。 */
+    private void buildFirstRunLanguage() {
+        TopBar.hide();
+        float d = dp();
+        root.removeAllViews();
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        col.setPadding((int) (32 * d), (int) (32 * d), (int) (32 * d), (int) (32 * d));
+
+        TextView title = label(I18n.t(this, "wizard_title"), 26, CYAN, true);
+        title.setGravity(Gravity.CENTER);
+        col.addView(title);
+        TextView hint = label(I18n.t(this, "wizard_lang_hint"), 15, MUTED, false);
+        hint.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, -2);
+        hlp.topMargin = (int) (16 * d);
+        col.addView(hint, hlp);
+
+        final int[] langChoice = {I18n.lang(this)};
+        String[] names = {"中文", "English"};
+        for (int i = 0; i < 2; i++) {
+            final int w = i;
+            TextView btn = label(names[i], 24, TEXT, true);
+            btn.setGravity(Gravity.CENTER);
+            btn.setBackground(rounded(langChoice[0] == w ? 0xFF123A56 : CARD, 12, true));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, (int) (96 * d));
+            lp.topMargin = (int) (24 * d);
+            btn.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    Prefs.get(Main.this).edit().putInt(Prefs.KEY_LANG, w == 0 ? I18n.ZH : I18n.EN).apply();
+                    build();
+                    Weather.refresh(Main.this, weatherListener);
+                    firstRunApps();
+                }
+            });
+            col.addView(btn, lp);
+        }
+        root.addView(col, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    /** 首次启动第 2、3 步：选择音乐 App 与地图 App，结果同时可在设置中修改。 */
+    private void firstRunApps() {
+        pick(Prefs.MUSIC, true, new Runnable() {
             public void run() {
-                pick(Prefs.MUSIC, true, new Runnable() {
+                pick(Prefs.MAP, true, new Runnable() {
                     public void run() {
-                        pick(Prefs.MAP, true, new Runnable() {
-                            public void run() {
-                                Prefs.get(Main.this).edit().putBoolean(Prefs.KEY_SETUP, true).apply();
-                                if (!isDefaultHome()) askDefaultHome();
-                            }
-                        });
+                        Prefs.get(Main.this).edit().putBoolean(Prefs.KEY_SETUP, true).apply();
+                        if (!isDefaultHome()) askDefaultHome();
                     }
                 });
             }
-        }, true);
+        });
     }
 
     private boolean hasLoc() {
@@ -518,8 +555,8 @@ public class Main extends Activity {
         alp.topMargin = (int) (6 * d);
         col.addView(accent, alp);
 
-        langRow = addRow(col, I18n.t(this, "row_lang"), langName(), new View.OnClickListener() {
-            public void onClick(View v) { pickLanguage(null, false); }
+        langRow = addRow(col, I18n.t(this, "row_lang"), langSummary(), new View.OnClickListener() {
+            public void onClick(View v) { pickLanguage(); }
         });
         musicRow = addRow(col, I18n.t(this, "row_music"), appSummary(Prefs.MUSIC), new View.OnClickListener() {
             public void onClick(View v) { pick(Prefs.MUSIC, false, null); }
@@ -589,6 +626,10 @@ public class Main extends Activity {
         return I18n.lang(this) == I18n.EN ? "English" : "中文";
     }
 
+    private String langSummary() {
+        return langName() + " · " + I18n.t(this, "val_tap_switch");
+    }
+
     private String onOff(boolean v) { return I18n.t(this, v ? "val_on" : "val_off"); }
 
     private String homeSummary() {
@@ -619,23 +660,36 @@ public class Main extends Activity {
         return new Row(row, val);
     }
 
-    /** 选择语言；向导中为必选，设置中可取消。 */
-    private void pickLanguage(final Runnable after, boolean mandatory) {
-        AlertDialog.Builder b = new AlertDialog.Builder(this);
-        b.setTitle(I18n.t(this, "row_lang"));
-        if (after != null) b.setMessage(I18n.t(this, "wizard_lang"));
-        b.setItems(new String[]{"中文", "English"}, new DialogInterface.OnClickListener() {
-            public void onClick(DialogInterface d, int w) {
-                Prefs.get(Main.this).edit().putInt(Prefs.KEY_LANG, w == 0 ? I18n.ZH : I18n.EN).apply();
-                if (langRow != null) langRow.set(langName());
-                build();
-                Weather.refresh(Main.this, weatherListener);
-                if (after != null) after.run();
-            }
-        });
-        if (!mandatory) b.setNegativeButton(I18n.t(this, "btn_cancel"), null);
-        b.setCancelable(!mandatory);
-        b.show();
+    /** 设置中的语言选择：两个大按钮，避免系统列表弹窗在部分设备上不显示选项。 */
+    private void pickLanguage() {
+        float d = dp();
+        final LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding((int) (16 * d), (int) (8 * d), (int) (16 * d), (int) (8 * d));
+        String[] names = {"中文", "English"};
+        for (int i = 0; i < 2; i++) {
+            final int w = i;
+            TextView btn = label(names[i], 20, TEXT, true);
+            btn.setGravity(Gravity.CENTER);
+            btn.setPadding((int) (12 * d), (int) (18 * d), (int) (12 * d), (int) (18 * d));
+            btn.setBackground(rounded(w == 0 ? 0xFF123A56 : CARD, 10, true));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.topMargin = (int) (10 * d);
+            btn.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    Prefs.get(Main.this).edit().putInt(Prefs.KEY_LANG, w == 0 ? I18n.ZH : I18n.EN).apply();
+                    if (langRow != null) langRow.set(langSummary());
+                    build();
+                    Weather.refresh(Main.this, weatherListener);
+                }
+            });
+            box.addView(btn, lp);
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(I18n.t(this, "row_lang"))
+                .setView(box)
+                .setNegativeButton(I18n.t(this, "btn_cancel"), null)
+                .show();
     }
 
     /** 选择音乐或地图 App；wizard 为 true 时跳过按钮也进入下一步。 */

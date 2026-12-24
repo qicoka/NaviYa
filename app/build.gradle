@@ -10,8 +10,8 @@ android {
         applicationId 'com.stradaos.mini'
         minSdk 21
         targetSdk 28
-        versionCode 1010
-        versionName '1.10'
+        versionCode 1011
+        versionName '1.11'
     }
 
     signingConfigs {

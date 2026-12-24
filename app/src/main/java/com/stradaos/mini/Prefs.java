@@ -129,6 +129,13 @@ final class Prefs {
         java.util.Collections.sort(rest, new java.util.Comparator<Item>() {
             public int compare(Item a, Item b) { return a.label.compareToIgnoreCase(b.label); }
         });
+        // 某些旧手机/精简系统查询不到 LAUNCHER，退回到候选包名表，保证一定有可选项
+        if (pinned.isEmpty() && rest.isEmpty()) {
+            for (int i = 0; i < cand.length; i++) {
+                String pkg = cand[i];
+                if (installed(c, pkg)) pinned.add(new Item(pkg, label(c, pkg), i));
+            }
+        }
         List<Item> out = new ArrayList<Item>();
         out.addAll(pinned);
         out.addAll(rest);
