@@ -219,6 +219,9 @@ public class Main extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        TopBar.init(this, new TopBar.Listener() {
+            public void page(int p) { onPage(p); }
+        });
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);   // 打开后默认不锁屏
         clock();
         h.removeCallbacks(ticker);
@@ -275,6 +278,7 @@ public class Main extends Activity {
     protected void onDestroy() {
         h.removeCallbacks(ticker);
         try { unregisterReceiver(timeReceiver); } catch (Throwable ignored) { }
+        TopBar.init(getApplicationContext(), null);
         super.onDestroy();
     }
 
@@ -353,9 +357,11 @@ public class Main extends Activity {
         return g;
     }
 
-    /** 首页：背景图拉伸铺满 + 科技 HUD 网格，居中显示时间、日期、城市与天气。 */
+    /** 首页：背景图铺满 + 科技 HUD 网格，内容垂直居中，横屏也完整显示时间、日期、城市与温度。 */
     private void buildHome() {
         float d = dp();
+        boolean land = getResources().getConfiguration().orientation
+                == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
         bgIv = new ImageView(this);
         bgIv.setScaleType(ImageView.ScaleType.CENTER_CROP);   // 居中保持比例，裁剪铺满整个屏幕
         root.addView(bgIv, new FrameLayout.LayoutParams(-1, -1));
@@ -365,52 +371,53 @@ public class Main extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
+        int barGap = (int) ((Prefs.barPos(this) == 1 ? 56 : 48) * d);
+        box.setPadding(0, barGap, 0, barGap);
 
-        TextView brand = label(I18n.t(this, "brand"), 12, CYAN, true);
+        TextView brand = label(I18n.t(this, "brand"), land ? 11 : 12, CYAN, true);
         brand.setLetterSpacing(0.35f);
         brand.setGravity(Gravity.CENTER);
         brand.setShadowLayer(6, 0, 0, 0x8822E3FF);
         box.addView(brand);
 
-        timeTv = label("", 86, TEXT, true);
+        timeTv = label("", land ? 56 : 72, TEXT, true);
         timeTv.setTypeface(Typeface.MONOSPACE);
         timeTv.setGravity(Gravity.CENTER);
         timeTv.setSingleLine(true);   // 永不折行或截断「10:59」
         timeTv.setShadowLayer(12, 0, 0, 0x6622E3FF);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
-        tlp.topMargin = (int) (8 * d);
+        tlp.topMargin = (int) ((land ? 4 : 8) * d);
         box.addView(timeTv, tlp);
 
         View divider = new View(this);
         divider.setBackgroundColor(CYAN_DIM);
         box.addView(divider, new LinearLayout.LayoutParams((int) (160 * d), Math.max(1, (int) d)));
 
-        dateTv = label("", 18, MUTED, false);
+        dateTv = label("", land ? 16 : 18, MUTED, false);
         dateTv.setGravity(Gravity.CENTER);
         dateTv.setShadowLayer(4, 0, 1, 0x88000000);
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-2, -2);
-        dlp.topMargin = (int) (14 * d);
+        dlp.topMargin = (int) ((land ? 8 : 14) * d);
         box.addView(dateTv, dlp);
 
-        cityTv = label("", 18, CYAN, true);
+        cityTv = label("", land ? 16 : 18, CYAN, true);
         cityTv.setGravity(Gravity.CENTER);
         cityTv.setShadowLayer(6, 0, 0, 0x6622E3FF);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, -2);
-        clp.topMargin = (int) (20 * d);
+        clp.topMargin = (int) ((land ? 10 : 20) * d);
         box.addView(cityTv, clp);
 
-        weatherTv = label("", 24, TEXT, false);
+        weatherTv = label("", land ? 20 : 24, TEXT, false);
         weatherTv.setGravity(Gravity.CENTER);
         weatherTv.setShadowLayer(4, 0, 1, 0x88000000);
         LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(-2, -2);
-        wlp.topMargin = (int) (6 * d);
+        wlp.topMargin = (int) ((land ? 4 : 6) * d);
         box.addView(weatherTv, wlp);
 
         FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(-1, -2);
-        blp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        blp.topMargin = (int) (120 * d);
+        blp.gravity = Gravity.CENTER;
         root.addView(box, blp);
-        fitTime();
+        box.post(new Runnable() { public void run() { fitTime(); } });
 
         root.addView(hudButton(I18n.t(this, "btn_settings"), Gravity.TOP | Gravity.RIGHT,
                 (int) (16 * d), (int) (60 * d), new View.OnClickListener() {
@@ -526,15 +533,38 @@ public class Main extends Activity {
         catch (Throwable e) { return "?"; }
     }
 
-    /** 时钟不截断：按「88:88」实测宽度动态缩小字号。 */
+    /** 时钟按宽度与可用高度共同收缩，既不截断时间也不把温度挤出横屏。 */
     private void fitTime() {
         if (timeTv == null) return;
-        int avail = getResources().getDisplayMetrics().widthPixels - (int) (32 * dp());
-        if (avail <= 0) return;
-        timeTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 86);
+        float d = dp();
+        boolean land = getResources().getConfiguration().orientation
+                == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        float base = land ? 56f : 72f;
+        int availW = getResources().getDisplayMetrics().widthPixels - (int) (32 * d);
+        int barGap = (int) ((Prefs.barPos(this) == 1 ? 56 : 48) * d);
+        int otherH = 0;
+        if (timeTv.getParent() instanceof LinearLayout) {
+            LinearLayout box = (LinearLayout) timeTv.getParent();
+            for (int i = 0; i < box.getChildCount(); i++) {
+                View v = box.getChildAt(i);
+                if (v == timeTv) continue;
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) v.getLayoutParams();
+                otherH += v.getMeasuredHeight() + lp.topMargin + lp.bottomMargin;
+            }
+        }
+        int availH = getResources().getDisplayMetrics().heightPixels - 2 * barGap - otherH;
+        if (availW <= 0 || availH <= 0) return;
+        timeTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, base);
         float w = Math.max(timeTv.getPaint().measureText("88:88"),
                 timeTv.getPaint().measureText(timeTv.getText().toString()));
-        if (w > avail) timeTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 86f * avail / w);
+        float sp = base;
+        if (w > availW) sp *= availW / w;
+        timeTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        android.graphics.Paint.FontMetrics fm = timeTv.getPaint().getFontMetrics();
+        float lineH = fm.descent - fm.ascent;
+        if (lineH > availH) sp *= availH / lineH;
+        if (sp < 24f) sp = 24f;
+        timeTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
     }
 
     private void clock() {

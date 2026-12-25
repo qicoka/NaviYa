@@ -65,12 +65,17 @@ final class TopBar {
         } catch (Throwable ignored) { }
     }
 
-    /** El botón/página «首页» vuelve siempre a esta propia app, no al escritorio del sistema. */
+    /** «首页» 页签始终回到本应用首页，与是否设为默认桌面无关。 */
     static void home(Context c) {
         try {
-            c.startActivity(new Intent(c, Main.class)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
-        } catch (Throwable ignored) { }
+            Context ctx = c != null ? c.getApplicationContext() : appCtx;
+            if (ctx == null) return;
+            ctx.startActivity(new Intent(ctx, Main.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                            | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
+        } catch (Throwable e) {
+            android.util.Log.w("NaviYa", "home: " + e);
+        }
     }
 
     /** 0 = inicio, 1 = música, 2 = mapas; cíclico en los dos sentidos. */
@@ -79,6 +84,7 @@ final class TopBar {
         page = p;
         look();
         if (listener != null) listener.page(p);
+        else if (p == HOME) home(c);
     }
 
     static void swipe(Context c, boolean right) { go(c, page + (right ? 1 : -1)); }
